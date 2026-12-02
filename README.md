@@ -1,6 +1,6 @@
 # Waleed Lesson Ink
 
-Lesson Ink is a local companion for typing handwritten-style notes during a OneNote lesson. It requires macOS 14 or later and Microsoft OneNote for Mac. Run `./build.sh` from this folder with the macOS command-line developer tools installed, then open `build/Lesson Ink.app`.
+Lesson Ink is a local companion for typing handwritten-style notes during a OneNote lesson. It requires macOS 14 or later and Microsoft OneNote for Mac. Run `./build.sh` from this folder with the macOS command-line developer tools installed, then open `build/Waleed Lesson Ink.app`.
 
 ## During a lesson
 
@@ -23,7 +23,7 @@ Choose **Screenshot → Choose Image** or **Read Clipboard Image**. The text is 
 
 ## Keep Lesson Ink in the Dock
 
-Open `build/Lesson Ink.app` in Finder. While the app is running, Control-click its Dock icon and choose **Options → Keep in Dock**. Keep the app at that location so the Dock shortcut stays valid.
+Open `build/Waleed Lesson Ink.app` in Finder. While the app is running, Control-click its Dock icon and choose **Options → Keep in Dock**. Keep the app at that location so the Dock shortcut stays valid.
 
 Look for the lilac icon with a smiling notebook and mint pencil. The build also saves a standalone wordmark at `build/Waleed Lesson Ink Logo.png`.
 
@@ -36,5 +36,5 @@ Before your first lesson, use a blank practice page in a test meeting. Keep OneN
 ## Verify the renderer
 
 ```sh
-"build/Lesson Ink.app/Contents/MacOS/Lesson Ink" --verify-renderer /tmp/lesson-ink-preview.png
+"build/Waleed Lesson Ink.app/Contents/MacOS/Lesson Ink" --verify-renderer /tmp/lesson-ink-preview.png
 ```
