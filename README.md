@@ -5,13 +5,25 @@ Lesson Ink is a local companion for typing handwritten-style notes during a OneN
 ## During a lesson
 
 1. Open the page in Microsoft OneNote for Mac. Click a blank spot on the page or place the cursor where the working should go.
-2. Switch to Lesson Ink and type the working. Use the math-symbol row for common symbols, and choose the ink color and size in the preview.
+2. Switch to Lesson Ink and type your working or paste a complete lesson from ChatGPT. The preview cleans up Markdown headings and bullets and converts common LaTeX such as `x^2`, `\theta`, and `\sqrt{4}` to readable notation. Use the math-symbol row or edit the source text to correct anything in the preview.
 3. Click **Send to OneNote** or press **⌘Return**. The first time, macOS may ask you to allow Lesson Ink under **System Settings → Privacy & Security → Accessibility** so it can switch to OneNote and press Paste. After allowing it, click the intended location in OneNote and send again.
 4. **Copy Ink** works without Accessibility access. Return to OneNote, click the page and press **⌘V**. **Save PNG** exports the same transparent image.
 
-The output is a movable, resizable picture in OneNote. Individual pen strokes cannot be edited there. Keep your typed draft open to revise and resend it. Type a new block when you want to use a different ink color. Speech is a disabled placeholder and uses no microphone permissions.
+The output is a movable, resizable picture in OneNote. Individual pen strokes cannot be edited there. Keep your typed draft open to revise and resend it. For especially long lessons, the preview shows numbered parts. Send each part in order, choosing its insertion point on the same OneNote page. Speech is a disabled placeholder and uses no microphone permissions.
 
-The app draws an original set of pen paths for common letters, digits and math symbols, with small changes in slant, baseline and stroke weight. Other characters use macOS fonts. Rendering and previews run locally. The example PDFs are used as visual references and are not bundled with the app.
+## Train your handwriting
+
+Open **My Handwriting**. Select a letter, number, or symbol, then draw it and click **Save sample**. The solid line is the writing baseline. Save up to three natural versions of each character. If you want to use an existing note, copy a tightly cropped character to the clipboard and click **Paste trace image** as a guide while you draw. Click **Done** to save the profile and refresh the preview. Train lowercase letters and digits first for the biggest change in typical math notes.
+
+The profile stores your actual drawn paths locally. Any character you haven't trained uses the built-in pen paths or a macOS fallback font. The reference PDFs stay outside the app.
+
+## Convert a screenshot
+
+Choose **Screenshot → Choose Image** or **Read Clipboard Image**. The text is recognized on the Mac and added to the editable lesson. Check symbols, fractions, and reading order before sending. This imports readable text, including labels, while diagram lines and spatial layout remain in the source image.
+
+## Keep Lesson Ink in the Dock
+
+Open `build/Lesson Ink.app` in Finder. While the app is running, Control-click its Dock icon and choose **Options → Keep in Dock**. Keep the app at that location so the Dock shortcut stays valid.
 
 ## Rehearse in Zoom
 

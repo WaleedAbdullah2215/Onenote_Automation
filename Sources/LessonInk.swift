@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct LessonInk: App {
@@ -18,16 +19,31 @@ struct LessonInk: App {
                   let tiff = NSBitmapImageRep(data: note.tiff),
                   tiff.pixelsWide == bitmap.pixelsWide, tiff.pixelsHigh == bitmap.pixelsHigh,
                   Handwriting.render("  \n", color: .black, size: 23) == nil,
-                  Handwriting.render(String(repeating: "x", count: 4001), color: .black, size: 23) == nil else {
+                  let long = Handwriting.layout(String(repeating: "A complete line of worked examples.\n", count: 145), size: 23),
+                  long.partCount > 1,
+                  Handwriting.render(long, part: long.partCount - 1, color: .blue, size: 23) != nil,
+                  LessonText.prepare(#"## Algebra"# + "\n" + #"**Solve** \(x^2 + \frac{1}{2}\)"#) == "Algebra\nSolve x² + (1)/(2)",
+                  verifyPersonalHand() else {
                 exit(1)
             }
             if let path = CommandLine.arguments.last, path != "--verify-renderer" {
                 do { try note.png.write(to: URL(fileURLWithPath: path)) }
                 catch { fputs("\(error)\n", stderr); exit(1) }
             }
-            print("Verified visible ink on a transparent PNG, TIFF dimensions, and note size limits.")
+            print("Verified transparent ink, TIFF dimensions, long lessons, math cleanup, and personal glyphs.")
             exit(0)
         }
+    }
+
+    private func verifyPersonalHand() -> Bool {
+        let glyph = InkGlyph(width: 15, strokes: [[CGPoint(x: 0, y: 0), CGPoint(x: 15, y: 10)]])
+        let original = PersonalHand(samples: ["x": [glyph]])
+        guard let data = try? JSONEncoder().encode(original),
+              let restored = try? JSONDecoder().decode(PersonalHand.self, from: data),
+              let custom = Handwriting.layout("xxx", size: 22, hand: restored),
+              let personal = Handwriting.render(custom, part: 0, color: .black, size: 22),
+              let builtin = Handwriting.render("xxx", color: .black, size: 22) else { return false }
+        return restored.count == 1 && personal.image.size.width > builtin.image.size.width
     }
 
     var body: some Scene {
@@ -58,6 +74,14 @@ private struct LessonEditor: View {
     @State private var pen: Pen = .blue
     @State private var size = 22.0
     @State private var note: Handwriting.Note?
+    @State private var lesson: Handwriting.Lesson?
+    @State private var part = 0
+    @State private var renderedDraft = ""
+    @State private var importing = false
+    @State private var choosingImage = false
+    @State private var editingHand = false
+    @AppStorage("personalHand.v1") private var handData = Data()
+    @State private var hand = PersonalHand()
     @State private var status = "Click the insertion point on your OneNote page before sending."
     @State private var sending = false
     @FocusState private var editorFocused: Bool
@@ -74,13 +98,27 @@ private struct LessonEditor: View {
                     Text("Handwritten notes for OneNote").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button { editingHand = true } label: {
+                    Label(hand.count == 0 ? "My Handwriting" : "My Handwriting (\(hand.count))", systemImage: "signature")
+                }
                 Button {} label: { Label("Speech", systemImage: "mic") }
                     .disabled(true)
                     .help("Speech input is reserved for a future update.")
             }
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Lesson text").font(.headline)
+                    HStack {
+                        Text("Lesson text").font(.headline)
+                        Spacer()
+                        Menu {
+                            Button("Choose Image…") { choosingImage = true }
+                            Button("Read Clipboard Image") { readClipboardImage() }
+                        } label: {
+                            Label(importing ? "Reading image…" : "Screenshot", systemImage: "text.viewfinder")
+                        }
+                        .fixedSize()
+                        .disabled(importing)
+                    }
                     ZStack(alignment: .topLeading) {
                         TextEditor(text: $draft)
                             .font(.system(size: 16, design: .monospaced))
@@ -89,7 +127,7 @@ private struct LessonEditor: View {
                             .focused($editorFocused)
                             .accessibilityLabel("Lesson text")
                         if draft.isEmpty {
-                            Text("Type your explanation or working…")
+                            Text("Paste a lesson or type your working…")
                                 .foregroundStyle(.secondary).padding(.leading, 15).padding(.top, 16)
                                 .allowsHitTesting(false)
                         }
@@ -126,15 +164,16 @@ private struct LessonEditor: View {
                     GeometryReader { geometry in
                         ScrollView {
                             if let note {
+                                let previewWidth = min(note.image.size.width, max(1, geometry.size.width - 26))
                                 Image(nsImage: note.image)
-                                    .resizable().scaledToFit()
-                                    .frame(width: min(note.image.size.width, max(1, geometry.size.width - 26)))
+                                    .resizable()
+                                    .frame(width: previewWidth, height: note.image.size.height * previewWidth / note.image.size.width)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(12)
                                     .accessibilityLabel("Handwritten lesson preview")
                             } else {
                                 Text(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                     ? "Your handwriting appears here." : "This block is too large. Send it in smaller sections.")
+                                     ? "Your handwriting appears here." : "Preparing the handwriting…")
                                     .foregroundStyle(.secondary)
                                     .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                             }
@@ -144,7 +183,17 @@ private struct LessonEditor: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
                     }
-                    Text("Pastes as a transparent image.").font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text("Transparent ink image").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        if let lesson, lesson.partCount > 1 {
+                            Button { part -= 1 } label: { Image(systemName: "chevron.left") }
+                                .accessibilityLabel("Previous lesson part").disabled(part == 0)
+                            Text("Part \(part + 1) of \(lesson.partCount)").font(.caption).monospacedDigit()
+                            Button { part += 1 } label: { Image(systemName: "chevron.right") }
+                                .accessibilityLabel("Next lesson part").disabled(part + 1 == lesson.partCount)
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -154,28 +203,87 @@ private struct LessonEditor: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.updatesFrequently)
                 Button("Save PNG", action: export)
-                    .disabled(note == nil || sending)
+                    .disabled(note == nil || sending || renderedDraft != draft)
                 Button("Copy Ink") {
                     if copyInk() { status = "Ink copied. Click the OneNote page and press ⌘V." }
                 }
-                .disabled(note == nil || sending)
+                .disabled(note == nil || sending || renderedDraft != draft)
                 Button("Send to OneNote", action: send)
                     .buttonStyle(.borderedProminent)
                     .tint(.indigo)
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(note == nil || sending)
+                    .disabled(note == nil || sending || renderedDraft != draft)
             }
             .controlSize(.large)
         }
         .padding(24)
-        .onAppear { editorFocused = true }
-        .onChange(of: draft) { refresh() }
-        .onChange(of: pen) { refresh() }
+        .onAppear {
+            hand = (try? JSONDecoder().decode(PersonalHand.self, from: handData)) ?? PersonalHand()
+            editorFocused = true
+        }
+        .sheet(isPresented: $editingHand, onDismiss: {
+            if let data = try? JSONEncoder().encode(hand) { handData = data }
+            refresh()
+        }) { PersonalHandEditor(hand: $hand) }
+        .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.image]) { result in
+            do {
+                let url = try result.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                recognize(try Data(contentsOf: url))
+            } catch {
+                status = "Couldn’t read that screenshot."
+            }
+        }
+        .task(id: draft) {
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+            guard !Task.isCancelled else { return }
+            refresh()
+        }
+        .onChange(of: pen) { renderPart() }
         .onChange(of: size) { refresh() }
+        .onChange(of: part) { renderPart() }
     }
 
     private func refresh() {
-        note = Handwriting.render(draft, color: pen.color, size: size)
+        lesson = Handwriting.layout(LessonText.prepare(draft), size: size, hand: hand)
+        part = 0
+        renderPart()
+        renderedDraft = draft
+    }
+
+    private func renderPart() {
+        note = lesson.flatMap { Handwriting.render($0, part: part, color: pen.color, size: size) }
+    }
+
+    private func readClipboardImage() {
+        let clipboard = NSPasteboard.general
+        if let data = clipboard.data(forType: .png) ?? clipboard.data(forType: .tiff) {
+            recognize(data)
+        } else {
+            status = "Copy a screenshot to the clipboard or choose an image file."
+        }
+    }
+
+    private func recognize(_ data: Data) {
+        guard !importing else { return }
+        importing = true
+        status = "Reading screenshot…"
+        Task { @MainActor in
+            defer { importing = false }
+            do {
+                let text = try await Task.detached(priority: .userInitiated) { try LessonText.recognize(data) }.value
+                if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    draft = text
+                } else {
+                    draft += "\n\n" + text
+                }
+                status = "Screenshot text added. Check the wording and math before sending."
+                editorFocused = true
+            } catch {
+                status = error.localizedDescription
+            }
+        }
     }
 
     private func insertSymbol(_ symbol: String) {
@@ -205,7 +313,7 @@ private struct LessonEditor: View {
     private func export() {
         guard let note else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Lesson Ink.png"
+        panel.nameFieldStringValue = (lesson?.partCount ?? 0) > 1 ? "Lesson Ink - Part \(part + 1).png" : "Lesson Ink.png"
         panel.allowedContentTypes = [.png]
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
@@ -254,7 +362,9 @@ private struct LessonEditor: View {
             up.flags = .maskCommand
             down.postToPid(processID)
             up.postToPid(processID)
-            status = "Paste sent to OneNote. Check the insertion point on your page."
+            status = (lesson?.partCount ?? 0) > 1
+                ? "Paste sent. Check OneNote, then choose the next part and place its insertion point."
+                : "Paste sent to OneNote. Check the insertion point on your page."
         }
     }
 }
