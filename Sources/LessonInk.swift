@@ -47,11 +47,11 @@ struct LessonInk: App {
     }
 
     var body: some Scene {
-        WindowGroup("Lesson Ink") {
+        WindowGroup("Waleed Lesson Ink") {
             LessonEditor()
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 790, minHeight: 520)
         }
-        .defaultSize(width: 940, height: 600)
+        .defaultSize(width: 980, height: 630)
     }
 }
 
@@ -85,17 +85,20 @@ private struct LessonEditor: View {
     @State private var status = "Click the insertion point on your OneNote page before sending."
     @State private var sending = false
     @FocusState private var editorFocused: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     private let symbols = ["²", "³", "√", "θ", "π", "°", "−", "×", "÷", "≤", "≥", "±", "→"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack {
-                Image(systemName: "pencil.tip.crop.circle.fill")
-                    .font(.system(size: 30)).foregroundStyle(.indigo)
+            HStack(spacing: 12) {
+                NotebookMark().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Lesson Ink").font(.title2.bold())
-                    Text("Handwritten notes for OneNote").font(.subheadline).foregroundStyle(.secondary)
+                    BrandWordmark()
+                        .foregroundStyle(colorScheme == .dark ? Brand.lilac : Brand.grape)
+                    Text("Handwritten notes for OneNote")
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { editingHand = true } label: {
@@ -105,10 +108,17 @@ private struct LessonEditor: View {
                     .disabled(true)
                     .help("Speech input is reserved for a future update.")
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(LinearGradient(colors: [Brand.lilac.opacity(0.24), Brand.mint.opacity(0.19)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Lesson text").font(.headline)
+                        panelTitle("Lesson text", icon: "text.alignleft", color: Brand.lilac)
                         Spacer()
                         Menu {
                             Button("Choose Image…") { choosingImage = true }
@@ -121,7 +131,7 @@ private struct LessonEditor: View {
                     }
                     ZStack(alignment: .topLeading) {
                         TextEditor(text: $draft)
-                            .font(.system(size: 16, design: .monospaced))
+                            .font(.system(size: 16, design: .rounded))
                             .scrollContentBackground(.hidden)
                             .padding(9)
                             .focused($editorFocused)
@@ -132,13 +142,16 @@ private struct LessonEditor: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                    .background(.background, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
+                    .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
                             ForEach(symbols, id: \.self) { symbol in
                                 Button(symbol) { insertSymbol(symbol) }
-                                    .font(.system(size: 14))
+                                    .buttonStyle(.plain)
+                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .frame(minWidth: 24, minHeight: 23)
+                                    .background(Brand.lilac.opacity(0.21), in: RoundedRectangle(cornerRadius: 6))
                                     .help("Insert \(symbol)")
                             }
                         }
@@ -149,7 +162,7 @@ private struct LessonEditor: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
-                        Text("Ink preview").font(.headline)
+                        panelTitle("Ink preview", icon: "pencil.tip", color: Brand.mint)
                         Spacer(minLength: 2)
                         Picker("Ink color", selection: $pen) {
                             ForEach(Pen.allCases) { ink in Text(ink.rawValue).tag(ink) }
@@ -169,19 +182,28 @@ private struct LessonEditor: View {
                                     .resizable()
                                     .frame(width: previewWidth, height: note.image.size.height * previewWidth / note.image.size.width)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(12)
+                                    .padding(.leading, 13)
+                                    .padding(.vertical, 12)
                                     .accessibilityLabel("Handwritten lesson preview")
                             } else {
-                                Text(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                     ? "Your handwriting appears here." : "Preparing the handwriting…")
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                                VStack(spacing: 9) {
+                                    Image(systemName: "pencil.and.outline")
+                                        .font(.system(size: 24, weight: .medium))
+                                        .foregroundStyle(Brand.violet)
+                                        .frame(width: 54, height: 54)
+                                        .background(Brand.lilac.opacity(0.28), in: Circle())
+                                    Text(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                         ? "Your handwriting appears here." : "Preparing the handwriting…")
+                                        .font(.system(.subheadline, design: .rounded))
+                                        .foregroundStyle(Brand.grape)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                             }
                         }
-                        .background(Color(nsColor: NSColor(srgbRed: 0.99, green: 0.98, blue: 0.95, alpha: 1)))
+                        .background { RuledPaper() }
                         .environment(\.colorScheme, .light)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
                     }
                     HStack {
                         Text("Transparent ink image").font(.caption).foregroundStyle(.secondary)
@@ -197,7 +219,9 @@ private struct LessonEditor: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            Divider()
+            .padding(16)
+            .background(.background, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Brand.lilac.opacity(0.32)))
             HStack(spacing: 12) {
                 Text(status).font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -208,15 +232,21 @@ private struct LessonEditor: View {
                     if copyInk() { status = "Ink copied. Click the OneNote page and press ⌘V." }
                 }
                 .disabled(note == nil || sending || renderedDraft != draft)
-                Button("Send to OneNote", action: send)
+                Button(action: send) { Label("Send to OneNote", systemImage: "arrow.up.right") }
                     .buttonStyle(.borderedProminent)
-                    .tint(.indigo)
+                    .buttonBorderShape(.capsule)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(note == nil || sending || renderedDraft != draft)
             }
             .controlSize(.large)
         }
-        .padding(24)
+        .padding(22)
+        .background {
+            LinearGradient(colors: [Brand.lilac.opacity(0.13), Brand.mint.opacity(0.09)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
+        }
+        .tint(colorScheme == .dark ? Color(red: 0.52, green: 0.34, blue: 0.78) : Brand.violet)
         .onAppear {
             hand = (try? JSONDecoder().decode(PersonalHand.self, from: handData)) ?? PersonalHand()
             editorFocused = true
@@ -243,6 +273,18 @@ private struct LessonEditor: View {
         .onChange(of: pen) { renderPart() }
         .onChange(of: size) { refresh() }
         .onChange(of: part) { renderPart() }
+    }
+
+    private func panelTitle(_ title: String, icon: String, color: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Brand.grape)
+                .frame(width: 27, height: 27)
+                .background(color, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            Text(title).font(.system(.headline, design: .rounded))
+        }
     }
 
     private func refresh() {

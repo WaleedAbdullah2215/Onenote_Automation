@@ -13,6 +13,7 @@ struct PersonalHand: Codable {
 struct PersonalHandEditor: View {
     @Binding var hand: PersonalHand
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selected = "a"
     @State private var strokes: [[CGPoint]] = []
     @State private var inStroke = false
@@ -24,7 +25,10 @@ struct PersonalHandEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Your handwriting").font(.title2.bold())
+                NotebookMark().frame(width: 44, height: 44)
+                Text("Your handwriting")
+                    .font(.system(.title2, design: .rounded, weight: .heavy))
+                    .foregroundStyle(colorScheme == .dark ? Brand.lilac : Brand.grape)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -42,7 +46,7 @@ struct PersonalHandEditor: View {
                                 Text(label)
                                     .frame(width: 28, height: 23)
                                     .foregroundStyle(selected == label ? Color.white : Color.primary)
-                                    .background(selected == label ? Color.indigo : hand.samples[label] != nil ? Color.indigo.opacity(0.15) : Color.clear,
+                                    .background(selected == label ? Brand.violet : hand.samples[label] != nil ? Brand.lilac.opacity(0.26) : Color.clear,
                                                 in: RoundedRectangle(cornerRadius: 5))
                             }.buttonStyle(.plain)
                         }
@@ -120,6 +124,11 @@ struct PersonalHandEditor: View {
             }
         }
         .padding(24)
+        .background {
+            LinearGradient(colors: [Brand.lilac.opacity(0.13), Brand.mint.opacity(0.09)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+        }
     }
 
     private func save() {
